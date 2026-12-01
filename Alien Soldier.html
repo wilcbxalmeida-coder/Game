@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Alien Soldier — Mega Drive</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      background-color: #000000;
+      overflow: hidden;
+      touch-action: manipulation;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    #game {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      background-color: #000000;
+    }
+
+    #status-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: #000000;
+      color: #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      font-size: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #status-overlay.hidden {
+      display: none;
+    }
+
+    #fullscreen-pill {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 9999;
+      background: rgba(15, 15, 15, 0.78);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+
+    #fullscreen-pill.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="status-overlay">Carregando ROM do GitHub...</div>
+  <div id="game"></div>
+
+  <button id="fullscreen-pill" type="button" aria-label="Entrar em tela cheia">
+    Tela cheia
+  </button>
+
+  <script>
+    const GITHUB_BLOB_URL = "https://github.com/behlock/ROMs/blob/main/Alien%20Soldier%20(Europe).md";
+
+    // Converte automaticamente URLs /blob/ do GitHub para raw.githubusercontent.com e mirror jsDelivr
+    function buildRomSources(url) {
+      const rawUrl = url
+        .replace("https://github.com/", "https://raw.githubusercontent.com/")
+        .replace("/blob/", "/");
+
+      const match = url.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/);
+      if (!match) return [rawUrl];
+
+      const [, user, repo, branch, filePath] = match;
+      const jsdelivrUrl = `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${filePath}`;
+      return [rawUrl, jsdelivrUrl];
+    }
+
+    async function fetchRomAsBinaryBlob(urls) {
+      for (const url of urls) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) continue;
+          const buffer = await response.arrayBuffer();
+          if (buffer.byteLength > 1024) {
+            const binaryBlob = new Blob([buffer], { type: "application/octet-stream" });
+            return URL.createObjectURL(binaryBlob);
+          }
+        } catch (_) {}
+      }
+      throw new Error("Falha ao baixar a ROM de todas as fontes.");
+    }
+
+    const pill = document.getElementById("fullscreen-pill");
+    const statusOverlay = document.getElementById("status-overlay");
+    let hideTimeout = null;
+
+    function syncPillState() {
+      const isFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      pill.classList.toggle("hidden", isFull);
+    }
+
+    function schedulePillHide() {
+      clearTimeout(hideTimeout);
+      hideTimeout = setTimeout(() => {
+        pill.classList.add("hidden");
+      }, 3000);
+    }
+
+    async function engageFullscreenAndAudio() {
+      const target = document.documentElement;
+      try {
+        if (!document.fullscreenElement && target.requestFullscreen) {
+          await target.requestFullscreen();
+        } else if (!document.webkitFullscreenElement && target.webkitRequestFullscreen) {
+          target.webkitRequestFullscreen();
+        }
+      } catch (_) {}
+
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock("landscape");
+        }
+      } catch (_) {}
+
+      syncPillState();
+    }
+
+    pill.addEventListener("click", (event) => {
+      event.stopPropagation();
+      engageFullscreenAndAudio();
+    });
+
+    window.addEventListener("pointerdown", () => {
+      engageFullscreenAndAudio();
+    }, { once: true });
+
+    window.addEventListener("pointermove", () => {
+      if (!document.fullscreenElement) {
+        pill.classList.remove("hidden");
+        schedulePillHide();
+      }
+    });
+
+    document.addEventListener("fullscreenchange", syncPillState);
+    document.addEventListener("webkitfullscreenchange", syncPillState);
+
+    window.addEventListener("load", async () => {
+      engageFullscreenAndAudio();
+      schedulePillHide();
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const targetLink = params.get("rom") || GITHUB_BLOB_URL;
+        const sources = buildRomSources(targetLink);
+        const romBlobUrl = await fetchRomAsBinaryBlob(sources);
+
+        window.EJS_player = "#game";
+        window.EJS_core = params.get("core") || "segaMD";
+        window.EJS_gameName = "Alien Soldier (Europe)";
+        window.EJS_color = "#000000";
+        window.EJS_language = "pt-BR";
+        window.EJS_startOnLoaded = true;
+        window.EJS_fullscreenOnLoad = true;
+        window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
+        window.EJS_gameUrl = romBlobUrl;
+
+        const loader = document.createElement("script");
+        loader.src = "https://cdn.emulatorjs.org/stable/data/loader.js";
+        loader.async = true;
+        loader.onload = () => {
+          statusOverlay.classList.add("hidden");
+        };
+        loader.onerror = () => {
+          statusOverlay.textContent = "Erro ao carregar o motor do EmulatorJS.";
+        };
+        document.body.appendChild(loader);
+      } catch (err) {
+        statusOverlay.textContent = "Não foi possível baixar a ROM do GitHub. Verifique sua conexão ou se a página está hospedada em HTTPS.";
+      }
+    });
+  </script>
+</body>
+</html>
