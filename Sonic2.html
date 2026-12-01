@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sonic The Hedgehog 2 - Mega Drive</title>
+  <title>ATP Tour - Mega Drive</title>
   <style>
     body, html {
       margin: 0;
@@ -23,13 +23,15 @@
   <div id="game"></div>
 
   <script>
+    const archiveUrl = "https://archive.org/download/nointro.md/ATP%20Tour%20%28Europe%29.7z";
+
     window.EJS_player = "#game";
     window.EJS_core = "segaMD";
-    window.EJS_gameName = "Sonic 2";
-    window.EJS_gameUrl = "./Sonic2.md";
-    window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
+    window.EJS_gameName = "ATP Tour";
+    window.EJS_gameUrl = "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(archiveUrl);
+    window.EJS_pathtodata = "https://cdn.emulatorjs.org/4.0.12/data/";
     window.EJS_startOnLoaded = true;
   </script>
-  <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
+  <script src="https://cdn.emulatorjs.org/4.0.12/data/loader.js"></script>
 </body>
 </html>
